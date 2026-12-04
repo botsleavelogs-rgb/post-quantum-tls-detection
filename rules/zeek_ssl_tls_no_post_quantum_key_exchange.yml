@@ -1,0 +1,39 @@
+title: TLS Session Without Post-Quantum Key Exchange
+id: 31e3f7b0-f816-4058-8f42-289cf083a719
+status: experimental
+description: |
+    Finds established TLS sessions whose key exchange is not an ML-KEM group
+    (post-quantum or hybrid, for example X25519MLKEM768).
+    The rule describes what good looks like and matches everything else, so it also
+    catches TLS 1.2 and older, classic curves such as x25519 and secp256r1, and
+    sessions with no curve at all (static RSA key exchange).
+    This is an exposure rule, not an attack rule: traffic like this can be recorded
+    today and decrypted later.
+references:
+    - https://github.com/zeek/zeek/blob/master/scripts/base/protocols/ssl/consts.zeek
+    - https://docs.zeek.org/en/master/logs/ssl.html
+author: botsleavelogs
+date: 2026-12-04
+tags:
+    - detection.threat-hunting
+logsource:
+    product: zeek
+    service: ssl
+detection:
+    selection:
+        established: true
+    filter_main_post_quantum:
+        curve|contains: 'MLKEM'
+    filter_optional_old_zeek_names:
+        # Zeek versions that do not know the group names print the IANA number instead.
+        # 4587 = SecP256r1MLKEM768, 4588 = X25519MLKEM768, 4589 = SecP384r1MLKEM1024
+        curve:
+            - 'unknown-4587'
+            - 'unknown-4588'
+            - 'unknown-4589'
+    condition: selection and not 1 of filter_*
+falsepositives:
+    - Servers you do not control that have not moved yet (expected; this rule is an inventory, so tune by server_name)
+    - TLS 1.3 sessions resumed from a pre-shared key without a new key share, which carry no curve
+    - Sessions where the sensor missed the start of the handshake
+level: low
