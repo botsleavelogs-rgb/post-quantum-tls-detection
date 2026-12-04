@@ -1,0 +1,9 @@
+// TLS Session Without Post-Quantum Key Exchange (Elastic Security, ES|QL rule)
+// Data: Zeek ssl.log through Elastic's Zeek integration (logs-zeek.ssl-*).
+// Written by the Elastic AI Agent from prompt.md, then checked against the dummy data in tests/.
+// Rule settings used in the video: severity low, risk score 21, runs every 24h.
+FROM logs-zeek.ssl-*
+| WHERE tls.established == true
+| WHERE tls.curve IS NULL OR NOT (TO_UPPER(tls.curve) LIKE "*MLKEM*")
+| STATS sessions = COUNT(*), first_seen = MIN(@timestamp), last_seen = MAX(@timestamp), server_names = VALUES(zeek.ssl.server.name), tls_versions = VALUES(tls.version), curves = VALUES(tls.curve) BY destination.ip
+| SORT sessions DESC
